@@ -5,7 +5,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import { AppConfigService } from '../config/app-config.service.js';
-import { McpServerFactory } from './mcp-server.factory.js';
+import { McpServerFactory, type McpServerInitOptions } from './mcp-server.factory.js';
 
 type SessionContext = {
   server: McpServer;
@@ -127,7 +127,7 @@ export class McpHttpGatewayService implements OnApplicationShutdown {
       return;
     }
 
-    const server = this.serverFactory.createServer();
+    const server = this.serverFactory.createServer(this.readServerInitOptions(req));
     let transport: StreamableHTTPServerTransport;
     transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
@@ -157,11 +157,27 @@ export class McpHttpGatewayService implements OnApplicationShutdown {
   }
 
   private headerValue(value: string | string[] | undefined): string | undefined {
-    if (!value) {
+    if (value === undefined) {
       return undefined;
     }
 
     return Array.isArray(value) ? value[0] : value;
+  }
+
+  private readServerInitOptions(req: IncomingMessage): McpServerInitOptions {
+    const userHeader = this.headerValue(req.headers['x-sql-user']);
+    const passwordHeader = this.headerValue(req.headers['x-sql-password']);
+    const options: McpServerInitOptions = {};
+
+    const username = userHeader?.trim();
+    if (username && passwordHeader !== undefined) {
+      options.credentials = {
+        user: username,
+        password: passwordHeader,
+      };
+    }
+
+    return options;
   }
 
   private writeJsonRpcError(

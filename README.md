@@ -1,18 +1,26 @@
 # SQL MCP Gateway (NestJS)
 
-NestJS-based MCP gateway with chat-driven SQL tools.
+NestJS-based MCP server for MySQL with session-level database selection and SQL safety controls.
 
-## How it works
+## Features
 
-1. **Config** — Env vars → `configuration.ts` → `AppConfigService.getConfig()` (see `config.types.ts` for `AppConfig`).
-2. **SQL** — `SqlExecutorService` validates SQL rules, lists accessible databases for a runtime MySQL user, and executes queries against the selected database.
-3. **MCP** — Each HTTP session gets a new MCP server from `McpServerFactory` with tools:
-   - `connect_mysql_user` (takes DB username/password and fetches accessible DBs)
-   - `select_database` (choose one DB from accessible list)
-   - `execute_sql` (runs SQL in selected DB)
-4. **HTTP** — `McpHttpGatewayService` runs a raw Node HTTP server on `host:port`, forwards requests to `StreamableHTTPServerTransport` by session ID, and creates sessions on first Initialize POST.
+- MCP tools:
+  - `list_databases`
+  - `connect_mysql_user`
+  - `select_database`
+  - `execute_sql`
+- Two transports:
+  - HTTP (`/mcp`) via streamable HTTP sessions
+  - stdio (`--stdio`) for command-based MCP auto-start
+- SQL controls:
+  - `SQL_MODE`: `SAFE` | `WRITE` | `FULL`
+  - mode categories:
+    - `SAFE` => `DQL`
+    - `WRITE` => `DQL`, `DML`
+    - `FULL` => `DQL`, `DML`, `DDL`, `TCL`, `DCL`
+  - hard block on destructive statements like `DROP`, `TRUNCATE`, `ALTER DATABASE/SCHEMA`, `RENAME TABLE`
 
-## Structure
+## Project Structure
 
 ```text
 src/
@@ -21,12 +29,9 @@ src/
   config/
   sql/
   mcp/
+scripts/
+  run-stdio.sh
 ```
-
-`config/` uses standard Nest patterns:
-- `@nestjs/config` `ConfigModule.forRoot(...)`
-- centralized `configuration.ts`
-- Joi environment validation schema
 
 ## Setup
 
@@ -35,38 +40,106 @@ npm install
 cp .env.example .env
 ```
 
-## Start (HTTP only)
+`.env.example`:
+
+```env
+MCP_HOST=0.0.0.0
+MCP_PORT=8787
+MCP_PATH=/mcp
+MCP_SERVER_NAME=sql-mcp
+MCP_SERVER_VERSION=2.0.0
+DATABASE_HOST=127.0.0.1
+DATABASE_PORT=3306
+SQL_MODE=SAFE
+```
+
+## Run
+
+### HTTP mode (manual)
 
 ```bash
 npm start
 ```
 
-MCP endpoint: `http://localhost:8787/mcp`
+Endpoint: `http://localhost:8787/mcp`
 
-## Chat workflow
+### stdio mode (auto-start via command MCP)
 
-1. Call `connect_mysql_user` with MySQL `user` and `password`.
-2. Agent gets accessible databases from server response.
-3. Call `select_database` with one of those database names.
-4. Call `execute_sql`.
+Build once:
 
-## Use from any repo
+```bash
+npm run build
+```
 
-`~/.cursor/mcp.json`:
+Then run:
+
+```bash
+scripts/run-stdio.sh
+```
+
+Or:
+
+```bash
+node build/main.js --stdio
+```
+
+`MCP_TRANSPORT=stdio` also enables stdio mode.
+
+## Cursor Config (`~/.cursor/mcp.json`)
+
+### Recommended: command mode (auto-start)
 
 ```json
 {
   "mcpServers": {
     "sql-mcp": {
-      "url": "http://localhost:8787/mcp"
+      "command": "/ABSOLUTE/PATH/TO/sql-mcp/scripts/run-stdio.sh",
+      "env": {
+        "MCP_SQL_USER": "your_mysql_user",
+        "MCP_SQL_PASSWORD": "your_mysql_password"
+      }
     }
   }
 }
 ```
 
-## Behavior kept
+Notes:
+- Replace `/ABSOLUTE/PATH/TO/sql-mcp` with your actual repo path.
+- `MCP_SQL_USER` / `MCP_SQL_PASSWORD` are optional. If omitted, use `connect_mysql_user` from chat.
 
-- `execute_sql` MCP tool (now requires session user + selected database)
-- SQL_MODE enforcement (`SAFE` / `WRITE` / `FULL`)
-- Destructive SQL guard (`DROP`, `TRUNCATE`, `ALTER DATABASE/SCHEMA`, `RENAME TABLE` blocked)
-- Streamable HTTP sessions at `/mcp`
+### Alternative: URL mode (manual server)
+
+```json
+{
+  "mcpServers": {
+    "sql-mcp": {
+      "url": "http://localhost:8787/mcp",
+      "headers": {
+        "x-sql-user": "your_mysql_user",
+        "x-sql-password": "your_mysql_password"
+      }
+    }
+  }
+}
+```
+
+Use this only when the HTTP server is running.
+
+## Tool Workflow
+
+### If credentials are preconfigured (command `env` or URL `headers`)
+
+1. `list_databases`
+2. `select_database`
+3. `execute_sql`
+
+### If credentials are not preconfigured
+
+1. `connect_mysql_user`
+2. `select_database`
+3. `execute_sql`
+
+## Security
+
+- Keep credentials only in user-level `~/.cursor/mcp.json`.
+- Do not commit project-level `.cursor/mcp.json`.

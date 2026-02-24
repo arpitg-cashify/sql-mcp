@@ -1,9 +1,42 @@
 import type { SqlMode } from '../config/config.types.js';
 
-export const SQL_MODE_ALLOWED: Record<SqlMode, string[]> = {
-  SAFE: ['SELECT'],
-  WRITE: ['SELECT', 'INSERT', 'UPDATE', 'DELETE'],
-  FULL: [],
+export type SqlCategory = 'DQL' | 'DML' | 'DDL' | 'TCL' | 'DCL';
+
+const SQL_CATEGORIES: SqlCategory[] = ['DQL', 'DML', 'DDL', 'TCL', 'DCL'];
+
+const SQL_KEYWORD_CATEGORY: Record<string, SqlCategory> = {
+  SELECT: 'DQL',
+  SHOW: 'DQL',
+  DESCRIBE: 'DQL',
+  DESC: 'DQL',
+  EXPLAIN: 'DQL',
+
+  INSERT: 'DML',
+  UPDATE: 'DML',
+  DELETE: 'DML',
+  REPLACE: 'DML',
+
+  CREATE: 'DDL',
+  ALTER: 'DDL',
+  DROP: 'DDL',
+  TRUNCATE: 'DDL',
+  RENAME: 'DDL',
+
+  START: 'TCL',
+  BEGIN: 'TCL',
+  COMMIT: 'TCL',
+  ROLLBACK: 'TCL',
+  SAVEPOINT: 'TCL',
+  RELEASE: 'TCL',
+
+  GRANT: 'DCL',
+  REVOKE: 'DCL',
+};
+
+export const SQL_MODE_ALLOWED: Record<SqlMode, SqlCategory[]> = {
+  SAFE: ['DQL'],
+  WRITE: ['DQL', 'DML'],
+  FULL: [...SQL_CATEGORIES],
 };
 
 type BlockedSqlRule = {
@@ -41,6 +74,16 @@ export function stripSqlComments(sql: string): string {
     .trim();
 }
 
+export function getSqlCategory(sql: string): SqlCategory | undefined {
+  const withoutComments = stripSqlComments(sql);
+  const firstToken = withoutComments.split(/\s+/)[0]?.toUpperCase();
+  if (!firstToken) {
+    return undefined;
+  }
+
+  return SQL_KEYWORD_CATEGORY[firstToken];
+}
+
 export function getBlockedSqlReason(sql: string): string | undefined {
   const normalized = stripSqlComments(sql);
   for (const rule of BLOCKED_SQL_RULES) {
@@ -54,16 +97,15 @@ export function getBlockedSqlReason(sql: string): string | undefined {
 
 export function isSqlAllowedInMode(sql: string, mode: SqlMode): boolean {
   const allowed = SQL_MODE_ALLOWED[mode];
-  if (allowed.length === 0) {
-    return true;
+  const category = getSqlCategory(sql);
+  if (!category) {
+    // FULL mode allows all statements, including unclassified ones.
+    return mode === 'FULL';
   }
 
-  const withoutComments = stripSqlComments(sql);
-
-  const firstToken = withoutComments.split(/\s+/)[0]?.toUpperCase();
-  if (!firstToken) {
+  if (allowed.length === 0) {
     return false;
   }
 
-  return allowed.includes(firstToken);
+  return allowed.includes(category);
 }

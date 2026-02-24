@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import mysql, { type ResultSetHeader, type RowDataPacket } from 'mysql2/promise';
 import { AppConfigService } from '../config/app-config.service.js';
 import type { SqlMode } from '../config/config.types.js';
-import { getBlockedSqlReason, isSqlAllowedInMode, SQL_MODE_ALLOWED } from './sql-mode.js';
+import {
+  getBlockedSqlReason,
+  getSqlCategory,
+  isSqlAllowedInMode,
+  SQL_MODE_ALLOWED,
+} from './sql-mode.js';
 
 export type SqlCredentials = {
   user: string;
@@ -112,10 +117,12 @@ export class SqlExecutorService {
     }
 
     if (!isSqlAllowedInMode(trimmed, this.sqlMode)) {
+      const category = getSqlCategory(trimmed);
+      const categoryLabel = category ? `Detected category: ${category}. ` : '';
       return {
         success: false,
         executionTimeMs: Date.now() - startedAt,
-        error: `Query not allowed in SQL_MODE=${this.sqlMode}. Allowed: ${SQL_MODE_ALLOWED[this.sqlMode].join(', ')}.`,
+        error: `${categoryLabel}Query not allowed in SQL_MODE=${this.sqlMode}. Allowed categories: ${SQL_MODE_ALLOWED[this.sqlMode].join(', ')}.`,
       };
     }
 

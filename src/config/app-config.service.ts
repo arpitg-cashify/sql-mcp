@@ -7,7 +7,7 @@ export class AppConfigService {
   constructor(private readonly configService: ConfigService) {}
 
   getConfig(): AppConfig {
-    const sqlMode = this.readSqlMode(this.configService.get<string>('sqlMode', 'FULL'));
+    const sqlMode = this.readSqlMode(this.configService.get<string>('sqlMode', 'SAFE'));
 
     return {
       host: this.configService.get<string>('mcp.host', '0.0.0.0'),
@@ -33,6 +33,6 @@ export class AppConfigService {
       return mode;
     }
 
-    return 'FULL';
+    return 'SAFE';
   }
 }

@@ -20,7 +20,7 @@ export default () => ({
     serverName: process.env.MCP_SERVER_NAME ?? 'sql-mcp',
     serverVersion: process.env.MCP_SERVER_VERSION ?? '2.0.0',
   },
-  sqlMode: (process.env.SQL_MODE ?? 'FULL').toUpperCase(),
+  sqlMode: (process.env.SQL_MODE ?? 'SAFE').toUpperCase(),
   database: {
     host: process.env.DATABASE_HOST ?? '127.0.0.1',
     port: parseIntOrDefault(process.env.DATABASE_PORT, 3306),

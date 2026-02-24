@@ -8,5 +8,5 @@ export const envValidationSchema = Joi.object({
   MCP_SERVER_VERSION: Joi.string().default('2.0.0'),
   DATABASE_HOST: Joi.string().default('127.0.0.1'),
   DATABASE_PORT: Joi.number().port().default(3306),
-  SQL_MODE: Joi.string().valid('SAFE', 'WRITE', 'FULL').default('FULL'),
+  SQL_MODE: Joi.string().valid('SAFE', 'WRITE', 'FULL').default('SAFE'),
 });
